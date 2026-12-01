@@ -1,4 +1,4 @@
-package com.argus.backend.service;
+package com.argus.backend.utils;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -15,12 +15,12 @@ public class Checker {
 
     public record Result(String status, String message) {}
 
-    public static final String RECOGNIZED = "RECOGNIZED";
-    public static final String NOT_RECOGNIZED = "NOT_RECOGNIZED";
-    public static final String NOT_CONFIRMED = "NOT_CONFIRMED";
+    public static final String RECOGNIZED = "RECONHECIDO";
+    public static final String NOT_RECOGNIZED = "NÃO_RECONHECIDO";
+    public static final String NOT_CONFIRMED = "NÃO_RECONHECIDO";
 
     static final String MSG_NOT_RECOGNIZED =
-            "Not recognized in this record; please confirm via the official channel.";
+            "Não reconhecido neste registro; confirme pelo canal oficial.";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -42,17 +42,17 @@ public class Checker {
     public synchronized Result check(byte[] json, byte[] signatureB64, String prohibited) {
         try {
             if(!signatureValid(json, signatureB64))
-                return notConfirmed("The signature on the record does not match.");
+                return notConfirmed("A assinatura do registro não confere");
 
             JsonNode register = MAPPER.readTree(json);
 
             Instant validity = Instant.parse(register.get("expires_at").asString());
-            if(clock.instant().isBefore(validity))
-                return notConfirmed("The registration has expired.");
+            if(!clock.instant().isBefore(validity))
+                return notConfirmed("O registro expirou");
 
             int version = register.get("version").asInt();
             if(version < highestVersionSeen)
-                return notConfirmed("Record version older than the one already seen.");
+                return notConfirmed("A versão do registro é mais antiga que a já vista");
             highestVersionSeen = version;
 
             String key = normalize(prohibited);
@@ -61,12 +61,12 @@ public class Checker {
 
             if(contains(register.get("channels"), key))
                 return new Result(RECOGNIZED,
-                        "Recognized in the registry (version " + version
-                + ", valid until " + validity + ").");
+                        "Reconhecido no registro (versão " + version
+                + ", válido até " + validity + ").");
 
             return new Result(NOT_RECOGNIZED, MSG_NOT_RECOGNIZED);
         } catch (Exception e) {
-            return notConfirmed("It was not possible to read the record.");
+            return notConfirmed("Não foi possível ler o registro");
         }
     }
 
@@ -87,7 +87,7 @@ public class Checker {
         String s = prohibited.trim().toLowerCase();
         if(s.matches("0x[0-9a-f]{40}")) return s;
         try {
-            if(s.contains("://")) s = "https://" + s;
+            if(!s.contains("://")) s = "https://" + s;
             String host = new URI(s).getHost();
             if(host == null) return null;
             return host.endsWith(".") ? host.substring(0, host.length() - 1) : host;
@@ -106,7 +106,7 @@ public class Checker {
 
     private static Result notConfirmed(String reason) {
         return new Result(NOT_CONFIRMED,
-                "I couldn't confirm it right now(" + reason
-        + ") Do not take any action, and use the official channel.");
+                "Não foi possível confirmar agora (" + reason
+                        + "). Não realize nenhuma ação e utilize o canal oficial.");
     }
 }
