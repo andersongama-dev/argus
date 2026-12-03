@@ -13,12 +13,16 @@ import java.nio.file.Path;
 public class LoadRecord {
 
     @Bean
-    CommandLineRunner load(SignedRepository signedRepository) {
+    CommandLineRunner loadRegister(SignedRepository repo) {
         return args -> {
             String json = Files.readString(Path.of("register/register.json"));
             String sig = Files.readString(Path.of("register/register.sig")).trim();
-            int versao = 1;
-            signedRepository.save(new SignedModel(versao, json, sig));
+            int version = new tools.jackson.databind.ObjectMapper()
+                    .readTree(json).get("version").asInt();
+
+            if (!repo.existsById(version)) {
+                repo.save(new SignedModel(version, json, sig));
+            }
         };
     }
 }

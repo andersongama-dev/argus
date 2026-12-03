@@ -13,8 +13,9 @@ import java.time.Clock;
 public class CheckerConfig {
 
     @Bean
-    public Checker checker(@Value("${verifier.public-key}") String path) throws Exception {
-        var key = Checker.loadKey(Files.readString(Path.of(path)));
-        return new Checker(key, Clock.systemUTC());
+    public Checker checker(@Value("${verifier.public-key}") String keyPath,
+                           @Value("${checker.version-file}") String versionFile) throws Exception {
+        var key = Checker.loadKey(Files.readString(Path.of(keyPath)));
+        return new Checker(key, Clock.systemUTC(), Path.of(versionFile));
     }
 }

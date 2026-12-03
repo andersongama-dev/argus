@@ -5,6 +5,7 @@ import com.argus.backend.service.QueryLogService;
 import com.argus.backend.utils.Checker;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,13 +18,19 @@ public class CheckerController {
     private final QueryLogService queryLogService;
 
     @PostMapping("/checker")
-    public Checker.Result check(@RequestBody String prohibited, HttpServletRequest request) {
-        if (prohibited.length() > 2048) {
+    public ResponseEntity<Checker.Result> check(@RequestBody String prohibited, HttpServletRequest request) {
+        if (prohibited == null || prohibited.isBlank() || prohibited.length() > 2048) {
             queryLogService.record("INVALID_INPUT", request.getRemoteAddr(), true);
-            return new Checker.Result(Checker.NOT_RECOGNIZED, "Invalid input.");
+            return ResponseEntity.badRequest()
+                    .body(new Checker.Result("INVALID_INPUT", "Please provide a link or wallet address."));
         }
         Checker.Result result = checkerService.check(prohibited);
-        queryLogService.record(result.status(), request.getRemoteAddr(), false);
-        return result;
+        queryLogService.record(
+                result.status(),
+                request.getRemoteAddr(),
+                false
+        );
+
+        return ResponseEntity.ok(result);
     }
 }

@@ -34,3 +34,5 @@ build/
 
 ### B64
 .keys/privity.b64
+
+state/

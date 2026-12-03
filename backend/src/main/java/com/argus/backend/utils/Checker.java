@@ -3,8 +3,11 @@ package com.argus.backend.utils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.*;
 import java.security.spec.X509EncodedKeySpec;
 import java.time.Clock;
@@ -26,11 +29,32 @@ public class Checker {
 
     private final PublicKey publicKey;
     private final Clock clock;
-    private int highestVersionSeen = 0;
+    private final Path versionFile;
+    private int highestVersionSeen;
 
-    public Checker(PublicKey publicKey, Clock clock) {
+    public Checker(PublicKey publicKey, Clock clock, Path versionFile) {
         this.publicKey = publicKey;
         this.clock = clock;
+        this.versionFile = versionFile;
+        this.highestVersionSeen = readVersion();
+    }
+
+    private int readVersion() {
+        try {
+            return Integer.parseInt(Files.readString(versionFile).trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private void saveVersion(int version) {
+        try {
+            Path parent = versionFile.getParent();
+            if (parent != null) Files.createDirectories(parent);
+            Files.writeString(versionFile, String.valueOf(version));
+        } catch (IOException e) {
+            // não derruba a consulta; em produção, registrar o erro
+        }
     }
 
     public static PublicKey loadKey(String base64) throws Exception {
@@ -53,7 +77,10 @@ public class Checker {
             int version = register.get("version").asInt();
             if(version < highestVersionSeen)
                 return notConfirmed("A versão do registro é mais antiga que a já vista");
-            highestVersionSeen = version;
+            if (version > highestVersionSeen) {
+                highestVersionSeen = version;
+                saveVersion(version);
+            }
 
             String key = normalize(prohibited);
             if(key == null || contains(register.get("revoked"), key))
