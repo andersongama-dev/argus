@@ -1,5 +1,6 @@
 package com.argus.backend.config;
 
+import com.argus.backend.service.QueryLogService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,6 +23,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
     private final Clock clock = Clock.systemUTC();
+    private final QueryLogService queryLogService;
+
+    public RateLimitFilter(QueryLogService logService) {
+        this.queryLogService = logService;
+    }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -41,12 +47,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
         });
 
         if (w.count() > MAX_REQUESTS) {
+            if (w.count() == MAX_REQUESTS + 1) {
+                queryLogService.record("RATE_LIMITED", ip, true);
+            }
             long retry = Math.max(1, (WINDOW_MS - (now - w.start())) / 1000);
             response.setStatus(429);
             response.setHeader("Retry-After", String.valueOf(retry));
             response.setContentType("application/json");
             response.getWriter().write(
-                    "{\"status\":\"RATE_LIMITED\",\"message\":\"Too many requests. Try again later.\"}");
+                    "{\"status\":\"RATE_LIMITED\",\"message\":\"Too many requests. Try again later.\"}"
+            );
             return;
         }
 
