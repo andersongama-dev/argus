@@ -1,5 +1,12 @@
-import { ArgsuHero } from "@/components/ArgsuHero";
+import ArgusHeader from "@/components/ArgusHeader";
+import ArgusHero from "@/components/ArgusHero";
+
 
 export default function Home() {
-  return <ArgsuHero />;
+  return (
+    <div>
+      <ArgusHeader/>
+      <ArgusHero/>
+    </div>
+  );
 }

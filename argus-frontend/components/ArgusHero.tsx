@@ -10,9 +10,9 @@ interface ArgsuHeroProps {
   placeholder?: string;
 }
 
-export function ArgsuHero({
+export default function ArgusHero({
   onVerify,
-  title = "Por onde começamos no Argsu?",
+  title = "Por onde começamos no Argus?",
   placeholder = "Cole ou digite um link ou carteira ETH para verificar...",
 }: ArgsuHeroProps) {
   const [query, setQuery] = useState("");
@@ -182,5 +182,3 @@ export function ArgsuHero({
     </section>
   );
 }
-
-export default ArgsuHero;
