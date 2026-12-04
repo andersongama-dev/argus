@@ -1,3 +1,5 @@
+import ArgusFinalCta from "@/components/ArgusFinalCta";
+import ArgusFooter from "@/components/ArgusFooter";
 import ArgusHeader from "@/components/ArgusHeader";
 import ArgusHero from "@/components/ArgusHero";
 import ArgusHowItWorks from "@/components/ArgusHowItWorks";
@@ -14,6 +16,8 @@ export default function Home() {
       <ArgusHowItWorks />
       <ArgusSecuritySection />
       <ArgusPreventionSection />
+      <ArgusFinalCta />
+      <ArgusFooter />
     </main>
   );
 }
