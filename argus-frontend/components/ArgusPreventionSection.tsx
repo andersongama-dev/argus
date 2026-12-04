@@ -245,7 +245,7 @@ export default function ArgusPreventionSection() {
 
   return (
     <section
-      id="prevencao"
+      id="orientacoes"
       className="relative w-full overflow-hidden border-t border-white/10 bg-[#011D16] px-4 py-20 text-white sm:px-6 sm:py-28 lg:px-10"
     >
       <div
