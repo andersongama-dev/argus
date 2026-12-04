@@ -2,42 +2,151 @@
 
 import { useState, FormEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowUp, Loader2, X } from "lucide-react";
+import {
+  ArrowUp,
+  Loader2,
+  X,
+  ShieldCheck,
+  ShieldAlert,
+  ShieldQuestion,
+  AlertTriangle,
+} from "lucide-react";
 
-interface ArgsuHeroProps {
+interface ArgusHeroProps {
   onVerify?: (value: string) => void | Promise<void>;
   title?: string;
   placeholder?: string;
 }
 
+interface VerificationResponse {
+  status: string;
+  message?: string;
+}
+
+type VerificationStatus = "idle" | "checking" | "result" | "error";
+
+const RESULT_COPY: Record<string, { title: string; description: string }> = {
+  RECOGNIZED: {
+    title: "Reconhecido no registro",
+    description:
+      "Este item consta no registro assinado de canais oficiais. Isso não garante que qualquer mensagem ou investimento seja seguro.",
+  },
+  NOT_RECOGNIZED: {
+    title: "Não reconhecido neste registro",
+    description:
+      "Não encontramos este item no registro. Isso não prova que seja golpe: confirme pelo canal oficial antes de agir.",
+  },
+  NOT_CONFIRMED: {
+    title: "Não consegui confirmar agora",
+    description:
+      "Não foi possível validar o registro neste momento. Não tome nenhuma ação e use o canal oficial.",
+  },
+};
+
 export default function ArgusHero({
   onVerify,
   title = "Por onde começamos no Argus?",
   placeholder = "Cole ou digite um link ou carteira ETH para verificar...",
-}: ArgsuHeroProps) {
+}: ArgusHeroProps) {
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<"idle" | "checking" | "result">("idle");
+  const [status, setStatus] = useState<VerificationStatus>("idle");
+  const [result, setResult] = useState<VerificationResponse | null>(null);
+  const [error, setError] = useState("");
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
     const trimmed = query.trim();
-    if (!trimmed) return;
+
+    if (!trimmed || status === "checking") return;
 
     setStatus("checking");
+    setResult(null);
+    setError("");
+
     try {
       if (onVerify) {
         await onVerify(trimmed);
+        setResult({
+          status: "PROCESSED",
+          message: "Consulta processada.",
+        });
       } else {
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+
+        if (!apiUrl) {
+          throw new Error("URL do backend não configurada.");
+        }
+
+        let response: Response;
+
+        try {
+          response = await fetch(`${apiUrl.replace(/\/$/, "")}/checker`, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: trimmed,
+          });
+        } catch {
+          throw new Error(
+            "Não foi possível conectar ao servidor. Tente novamente em instantes.",
+          );
+        }
+
+        const data: VerificationResponse | null = await response
+          .json()
+          .catch(() => null);
+
+        if (response.status === 429) {
+          throw new Error(
+            "Muitas consultas seguidas. Aguarde um minuto e tente novamente.",
+          );
+        }
+
+        if (response.status === 400) {
+          throw new Error("Informe um link ou endereço de carteira válido.");
+        }
+
+        if (!response.ok || !data) {
+          throw new Error("Não foi possível realizar a verificação.");
+        }
+
+        setResult(data);
       }
+
       setStatus("result");
-    } catch {
-      setStatus("idle");
+    } catch (err) {
+      setStatus("error");
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Erro inesperado ao consultar o ARGUS.",
+      );
     }
   }
 
+  function clearQuery() {
+    setQuery("");
+    setResult(null);
+    setError("");
+    setStatus("idle");
+  }
+
+  const isRecognized = result?.status === "RECOGNIZED";
+  const isNotRecognized = result?.status === "NOT_RECOGNIZED";
+
+  const copy = result
+    ? (RESULT_COPY[result.status] ?? {
+        title: "Verificação concluída",
+        description: result.message || "Verificação concluída.",
+      })
+    : null;
+
   return (
-    <section className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#011D16] px-4 py-12 text-white sm:px-6 sm:py-16 lg:px-8">
+    <section
+      id="verificacao"
+      className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#011D16] px-4 py-12 text-white sm:px-6 sm:py-16 lg:px-8"
+    >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -111,14 +220,18 @@ export default function ArgusHero({
           <textarea
             rows={3}
             value={query}
+            maxLength={2000}
+            disabled={status === "checking"}
             onChange={(e) => {
               setQuery(e.target.value);
-              if (status === "result") setStatus("idle");
+              setStatus("idle");
+              setResult(null);
+              setError("");
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                handleSubmit(e);
+                e.currentTarget.form?.requestSubmit();
               }
             }}
             placeholder={placeholder}
@@ -130,14 +243,11 @@ export default function ArgusHero({
             {query.length > 0 && status !== "checking" && (
               <button
                 type="button"
-                onClick={() => {
-                  setQuery("");
-                  setStatus("idle");
-                }}
+                onClick={clearQuery}
                 aria-label="Limpar texto"
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#FDBE9A]/65 transition hover:bg-[#FDBE9A]/10 hover:text-[#FDBE9A] sm:h-10 sm:w-10"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#FDBE9A]/65 transition hover:bg-[#FDBE9A]/10 hover:text-[#FDBE9A]"
               >
-                <X className="h-4 w-4" strokeWidth={2} />
+                <X className="h-4 w-4" />
               </button>
             )}
 
@@ -150,32 +260,61 @@ export default function ArgusHero({
               className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#0CD56F] text-[#011D16] shadow-[0_0_24px_rgba(12,213,111,0.35)] transition hover:bg-[#0CD56F]/90 disabled:cursor-not-allowed disabled:opacity-35 disabled:shadow-none sm:h-10 sm:w-10"
             >
               {status === "checking" ? (
-                <Loader2
-                  className="h-4 w-4 animate-spin sm:h-[18px] sm:w-[18px]"
-                  strokeWidth={2.5}
-                />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <ArrowUp
-                  className="h-4 w-4 sm:h-[18px] sm:w-[18px]"
-                  strokeWidth={2.5}
-                />
+                <ArrowUp className="h-4 w-4" />
               )}
             </motion.button>
           </div>
         </form>
 
         <AnimatePresence mode="wait">
-          {status === "result" && (
-            <motion.p
+          {status === "result" && result && copy && (
+            <motion.div
               key="result"
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.25 }}
-              className="mt-4 max-w-full px-2 text-center font-mono text-xs break-all text-[#FDBE9A]"
+              className="mt-5 w-full rounded-2xl border border-white/10 bg-[#06271E]/90 p-4 sm:p-5"
             >
-              {query}
-            </motion.p>
+              <div className="flex items-center gap-3">
+                {isRecognized ? (
+                  <ShieldCheck className="h-7 w-7 text-[#0CD56F]" />
+                ) : isNotRecognized ? (
+                  <ShieldAlert className="h-7 w-7 text-[#FDBE9A]" />
+                ) : (
+                  <ShieldQuestion className="h-7 w-7 text-[#FDBE9A]" />
+                )}
+
+                <h2 className="font-semibold">{copy.title}</h2>
+              </div>
+
+              <p className="mt-3 text-sm leading-relaxed text-white/75">
+                {copy.description}
+              </p>
+
+              <p className="mt-3 text-xs text-white/40">
+                Reconhecido significa apenas que o item consta no registro
+                assinado. Não é um selo de segurança.
+              </p>
+            </motion.div>
+          )}
+
+          {status === "error" && (
+            <motion.div
+              key="error"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="mt-5 w-full rounded-2xl border border-red-500/30 bg-red-950/30 p-4"
+            >
+              <div className="flex items-center gap-2 text-red-300">
+                <AlertTriangle className="h-5 w-5" />
+                <strong className="text-sm">Falha na verificação</strong>
+              </div>
+
+              <p className="mt-2 text-sm text-red-200/80">{error}</p>
+            </motion.div>
           )}
         </AnimatePresence>
       </motion.div>
