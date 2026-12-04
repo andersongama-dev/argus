@@ -61,9 +61,7 @@ export default function ArgusFooter() {
 
         {/* Linha inferior */}
         <div className="flex flex-col justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/50 sm:flex-row sm:items-center">
-          <p>
-            © {new Date().getFullYear()} ARGUS. Todos os direitos reservados.
-          </p>
+          <p>© 2026 ARGUS. Todos os direitos reservados.</p>
 
           <div className="inline-flex items-center gap-2 text-white/60">
             <span className="h-1.5 w-1.5 rounded-full bg-[#0CD56F]" />
