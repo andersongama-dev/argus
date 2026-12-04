@@ -1,6 +1,7 @@
 import ArgusHeader from "@/components/ArgusHeader";
 import ArgusHero from "@/components/ArgusHero";
 import ArgusHowItWorks from "@/components/ArgusHowItWorks";
+import ArgusPreventionSection from "@/components/ArgusPreventionSection";
 import ArgusSecuritySection from "@/components/ArgusSecuritySection";
 
 export default function Home() {
@@ -12,6 +13,7 @@ export default function Home() {
       </div>
       <ArgusHowItWorks />
       <ArgusSecuritySection />
+      <ArgusPreventionSection />
     </main>
   );
 }
