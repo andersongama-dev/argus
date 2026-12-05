@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetDb } from "../src/lib/db";
 import { resetAuthState } from "../src/lib/auth";
-import { POST as loginRoute } from "../src/app/api/login/route";
+import {
+  POST as loginRoute,
+  resetLoginState,
+} from "../src/app/api/login/route";
 import { GET as listDocsRoute } from "../src/app/api/documents/route";
 import { GET as getDocRoute } from "../src/app/api/documents/[id]/route";
 import { GET as searchRoute } from "../src/app/api/search/route";
@@ -28,7 +31,9 @@ async function tokenOf(username: string, password: string): Promise<string> {
 
 function getDoc(id: number, token: string) {
   return getDocRoute(
-    new Request(`${BASE}/api/documents/${id}`, { headers: { authorization: `Bearer ${token}` } }),
+    new Request(`${BASE}/api/documents/${id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    }),
     { params: Promise.resolve({ id: String(id) }) },
   );
 }
@@ -36,6 +41,7 @@ function getDoc(id: number, token: string) {
 beforeEach(() => {
   resetDb();
   resetAuthState();
+  resetLoginState();
 });
 
 afterEach(() => {
@@ -100,7 +106,9 @@ describe("Falha 4: sessão que nunca expira", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 16 * 60 * 1000);
     const res = await listDocsRoute(
-      new Request(`${BASE}/api/documents`, { headers: { authorization: `Bearer ${token}` } }),
+      new Request(`${BASE}/api/documents`, {
+        headers: { authorization: `Bearer ${token}` },
+      }),
     );
     expect(res.status).toBe(401);
   });
@@ -109,7 +117,9 @@ describe("Falha 4: sessão que nunca expira", () => {
 describe("Falha 5: segredo no código-fonte", () => {
   it("a chave que estava no código não abre mais o painel", async () => {
     const res = await adminUsersRoute(
-      new Request(`${BASE}/api/admin/users`, { headers: { "x-api-key": LEAKED_KEY } }),
+      new Request(`${BASE}/api/admin/users`, {
+        headers: { "x-api-key": LEAKED_KEY },
+      }),
     );
     expect(res.status).not.toBe(200);
   });
@@ -119,7 +129,9 @@ describe("Falha 6: senhas em texto puro", () => {
   it("o painel não devolve senhas", async () => {
     process.env.ADMIN_API_KEY = "chave-de-teste-123";
     const res = await adminUsersRoute(
-      new Request(`${BASE}/api/admin/users`, { headers: { "x-api-key": "chave-de-teste-123" } }),
+      new Request(`${BASE}/api/admin/users`, {
+        headers: { "x-api-key": "chave-de-teste-123" },
+      }),
     );
     expect(res.status).toBe(200);
     const body = await res.text();
@@ -129,7 +141,11 @@ describe("Falha 6: senhas em texto puro", () => {
 
   it("o banco não guarda a senha original", async () => {
     const { getDb, queryAll } = await import("../src/lib/db");
-    const rows = queryAll(await getDb(), "SELECT password FROM users WHERE username = ?", ["alice"]);
+    const rows = queryAll(
+      await getDb(),
+      "SELECT password FROM users WHERE username = ?",
+      ["alice"],
+    );
     expect(rows[0].password).not.toBe("alice123");
   });
 });
@@ -137,7 +153,9 @@ describe("Falha 6: senhas em texto puro", () => {
 describe("Falha 7: XSS refletido na busca", () => {
   it("o texto buscado não volta como HTML executável", async () => {
     const payload = "<script>alert(1)</script>";
-    const res = await searchRoute(new Request(`${BASE}/api/search?q=${encodeURIComponent(payload)}`));
+    const res = await searchRoute(
+      new Request(`${BASE}/api/search?q=${encodeURIComponent(payload)}`),
+    );
     const body = await res.text();
     expect(body).not.toContain("<script>");
     expect(body).toContain("&lt;script&gt;");
